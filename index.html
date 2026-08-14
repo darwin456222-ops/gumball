@@ -32,7 +32,7 @@
 <body>
 
 <div id="menu">
-    <h1>Jumping Pets Pro </h1>
+    <h1>Jumping Pets Pro</h1>
     <div class="hi-score-menu">REKOR: <span id="best-val">0</span></div>
     <div class="pet-grid" id="pet-grid"></div>
     <button id="start-btn">MACERAYA BAŞLA</button>
@@ -54,7 +54,6 @@
 <script>
     const canvas = document.getElementById('game-canvas');
     const ctx = canvas.getContext('2d');
-    const raw = "https://raw.githubusercontent.com/darwin456222-ops/Darwiizl/main/";
 
     const petData = [
         { name: "Cam", img: "Cam.jpg", jump: -15, speed: 0.18, info: "Dengeli" },
@@ -74,6 +73,7 @@
     let dangers = [];
     let stars = [];
     let images = {};
+    let targetX = 0; // Hareket yumuşatması için eklendi
 
     // Menü Hazırlığı
     document.getElementById('best-val').innerText = hiScore;
@@ -81,14 +81,20 @@
     petData.forEach((pet, index) => {
         const card = document.createElement('div');
         card.className = `pet-card ${index === 0 ? 'selected' : ''}`;
-        card.innerHTML = `<img src="${raw + pet.img}"><p>${pet.name}</p><span>${pet.info}</span>`;
+        
+        // Github adresi yerine yerel (aynı klasör) bağlantısı kullanıldı
+        card.innerHTML = `<img src="${pet.img}"><p>${pet.name}</p><span>${pet.info}</span>`;
         card.onclick = () => {
             document.querySelectorAll('.pet-card').forEach(c => c.classList.remove('selected'));
             card.classList.add('selected');
             selectedPetIdx = index;
         };
         grid.appendChild(card);
-        let img = new Image(); img.src = raw + pet.img; images[pet.name] = img;
+        
+        // Resimleri yerel klasörden belleğe alma
+        let img = new Image(); 
+        img.src = pet.img; 
+        images[pet.name] = img;
     });
 
     document.getElementById('start-btn').onclick = () => {
@@ -107,6 +113,7 @@
 
     function init() {
         player.x = canvas.width / 2;
+        targetX = player.x; // Fare/dokunma hedefi başlangıçta karakterin konumu yapıldı
         player.y = canvas.height - 150;
         player.vy = 0;
         cameraY = 0;
@@ -162,6 +169,7 @@
         dangers.forEach(d => {
             ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2); ctx.fill();
             // Dikenler
+            ctx.beginPath(); // Diken çizimi için yeni yol
             for(let i=0; i<8; i++) {
                 let a = i * (Math.PI/4);
                 ctx.moveTo(d.x, d.y);
@@ -184,13 +192,17 @@
 
     function update() {
         const pet = petData[selectedPetIdx];
+        
+        // Hız sadece farenin son konumuna doğru çekim yapacak şekilde ayarlandı
+        player.vx = (targetX - player.x) * pet.speed;
+
         player.vy += 0.5; // Yerçekimi
         player.y += player.vy;
         player.x += player.vx;
 
-        // Duvarlardan sekme
-        if (player.x < 25) { player.x = 25; player.vx *= -0.5; }
-        if (player.x > canvas.width - 25) { player.x = canvas.width - 25; player.vx *= -0.5; }
+        // Duvarlardan sekme (Düzeltildi: Sınırları aşmasını tamamen engeller)
+        if (player.x < 25) { player.x = 25; targetX = 25; }
+        if (player.x > canvas.width - 25) { player.x = canvas.width - 25; targetX = canvas.width - 25; }
 
         // Platform Çarpışması
         if (player.vy > 0) {
@@ -223,6 +235,9 @@
             platforms.shift();
         }
 
+        // Eski tehlikeleri sil (Performans ve kasma sorunu çözüldü)
+        dangers = dangers.filter(d => d.y < cameraY + canvas.height + 100);
+
         // Skor Hesapla
         let currentScore = Math.floor(Math.abs(player.y - (canvas.height - 150)) / 10);
         if (currentScore > score) {
@@ -248,9 +263,8 @@
     const handleMove = (posX) => {
         if(!gameRunning) return;
         const rect = canvas.getBoundingClientRect();
-        const pet = petData[selectedPetIdx];
-        const targetX = (posX - rect.left);
-        player.vx = (targetX - player.x) * pet.speed;
+        // Artık hızı doğrudan değiştirmiyor, sadece gidilecek hedefi belirliyoruz
+        targetX = (posX - rect.left);
     };
 
     window.addEventListener('mousemove', (e) => handleMove(e.clientX));
